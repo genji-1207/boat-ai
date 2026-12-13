@@ -1,0 +1,93 @@
+name: Update Boat Race AI Data
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 * * * *"
+
+permissions:
+  contents: write
+
+jobs:
+  build-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Generate race and prediction data
+        run: |
+          node -e '
+          const fs = require("fs");
+          const VENUES = [
+            { id: "01", name: "桐生", trait: "海水・淡水混合（準淡水）。季節風の影響を受けやすく、まくり・差しともに決まりやすい標準水面。" },
+            { id: "02", name: "戸田", trait: "淡水。コース幅が狭くイン受難傾向。まくりや差し、波乱展開になりやすい水面。" },
+            { id: "03", name: "江戸川", trait: "河川・汽水。潮位差と独特のうねり・強風があり、イン逃げ率が低めで荒れやすい難水面。" },
+            { id: "04", name: "平和島", trait: "海水。うねりや風が出やすく、センター〜アウトのまくり・まくり差しが機能しやすい。" },
+            { id: "05", name: "多摩川", trait: "淡水・静水。比較的穏やかでイン優勢傾向。モーター素性と差し脚が素直に出やすい。" },
+            { id: "06", name: "浜名湖", trait: "汽水。湖面が広く風の影響を受けやすい。まくり差しや中穴決着も目立ちやすい。" },
+            { id: "07", name: "蒲郡", trait: "海水。ナイター開催が多く、海風と水面変化に注意。インとまくり差しの攻防になりやすい。" },
+            { id: "08", name: "常滑", trait: "海水。伊勢湾の風の影響を受けやすく、季節や時間帯で水面コンディションが変わりやすい。" },
+            { id: "09", name: "津", trait: "海水。伊勢湾に面し、風向きによってイン逃げとまくり展開が入れ替わりやすい。" },
+            { id: "10", name: "三国", trait: "汽水。川と海の合流部でうねりや流れが出やすく、ダッシュ勢のまくり・差しも届く水面。" },
+            { id: "11", name: "びわこ", trait: "淡水。季節風（比叡おろし等）が吹くと波立ちやすく、差し・まくり差しが決まりやすい。" },
+            { id: "12", name: "住之江", trait: "淡水。SG/G1実績も多く比較的走りやすい水面。基本はイン中心だが展開次第で差しも。" },
+            { id: "13", name: "尼崎", trait: "淡水。静水面寄りでイン勝率が比較的高め。機力差とスタート力が素直に出やすい。" },
+            { id: "14", name: "鳴門", trait: "海水。うねりが出やすく、ダッシュ勢のまくりや差しが決まる波乱含みの水面。" },
+            { id: "15", name: "丸亀", trait: "海水。ナイター水面で潮位・風の影響あり。インとセンター勢の攻防に注目。" },
+            { id: "16", name: "児島", trait: "海水。瀬戸内海側で比較的穏やかな時間帯も多いが、潮位や風で差し・まくりも出る。" },
+            { id: "17", name: "宮島", trait: "海水。干満差が大きく、干潮・満潮のタイミングで水面傾向と攻め筋が変わりやすい。" },
+            { id: "18", name: "徳山", trait: "海水。イン勝率が全国トップクラスのイン優位水面。センターのまくり差しが対抗軸。" },
+            { id: "19", name: "下関", trait: "海水。ナイター開催が多く、関門海峡側の潮流や風向きに注意が必要な水面。" },
+            { id: "20", name: "若松", trait: "海水。ナイター開催が中心で、風や潮位変化によってインとまくり差しのバランスが変わる。" },
+            { id: "21", name: "芦屋", trait: "汽水・静水。比較的走りやすい水面で、スタートとモーター気配が素直に反映されやすい。" },
+            { id: "22", name: "福岡", trait: "海水。博多湾の風や潮位の影響を受けやすく、差し・まくり差しも決まりやすい。" },
+            { id: "23", name: "唐津", trait: "海水。比較的素直な水面だが、風や波が出るとセンター・アウトの攻めも浮上。" },
+            { id: "24", name: "大村", trait: "海水。全国屈指のイン超優位水面。1号艇の信頼度が高く、2〜4コースの差し・まくり差しが相手軸。" }
+          ];
+
+          const dataset = {};
+          VENUES.forEach((v, idx) => {
+            dataset[v.id] = {};
+            for (let r = 1; r <= 12; r++) {
+              const isSpecial = (r === 8 || r === 12) && idx % 2 === 0;
+              dataset[v.id][r] = {
+                alerts: isSpecial
+                  ? [
+                      "⚡ 3コースまくり差しアラート：3号艇の機力と展示気配に注意",
+                      "🧭 前付け・深イン警戒：進入隊形が変わり枠なりにならない可能性あり",
+                      "📐 チルト調整アラート（+1.5〜+3.0）：高チルト艇の伸び足に警戒"
+                    ]
+                  : ["通常戦想定：枠順・展示タイム・モーター気配のバランスを重視"],
+                predictions: [
+                  { rank: "本命", combo: "1 - 3 - 2 / 1 - 2 - 3", reason: "1号艇の軸信頼度とモーター気配、連下は機力上位勢を重視" },
+                  { rank: "対抗・穴", combo: "3 - 1 - 4 / 4 - 1 - 3", reason: "センターの攻めや進入変化が起きた場合の差し・まくり展開" }
+                ],
+                boats: [
+                  { boat: 1, name: "佐藤 健太", win: 6.45, rate2: 45.8, ex: 6.70, tilt: -0.5, motorNote: "鋭い伸び・出足良好", motorStatus: "good" },
+                  { boat: 2, name: "鈴木 優輝", win: 5.62, rate2: 39.0, ex: 6.74, tilt: 0.0, motorNote: "中間整備で回り足改善", motorStatus: "good" },
+                  { boat: 3, name: "高橋 誠", win: 5.95, rate2: 41.2, ex: 6.68, tilt: isSpecial ? 1.5 : 0.0, motorNote: isSpecial ? "3コースまくり差し警戒・伸び系" : "標準〜やや強め", motorStatus: isSpecial ? "warn" : "good" },
+                  { boat: 4, name: "田中 翔", win: 5.18, rate2: 34.5, ex: 6.77, tilt: isSpecial ? 0.5 : 0.0, motorNote: isSpecial ? "前付け・深イン動き注意" : "直線まずまず", motorStatus: isSpecial ? "warn" : "good" },
+                  { boat: 5, name: "伊藤 大輔", win: 4.60, rate2: 28.0, ex: 6.83, tilt: 0.0, motorNote: "前走転覆後の落ち込み注意", motorStatus: "bad" },
+                  { boat: 6, name: "渡辺 蓮", win: 4.35, rate2: 24.6, ex: 6.79, tilt: isSpecial ? 2.5 : 0.5, motorNote: isSpecial ? "チルト+2.5 大外一撃狙い" : "行き足平凡", motorStatus: isSpecial ? "warn" : "bad" }
+                ]
+              };
+            }
+          });
+
+          fs.mkdirSync("data", { recursive: true });
+          fs.writeFileSync("data/latest.json", JSON.stringify(dataset, null, 2));
+          '
+
+      - name: Commit and push updated data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/latest.json
+          git diff --staged --quiet || git commit -m "chore: update boat race dataset"
+          git push
