@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>競艇AI予想アシスタント（全24場対応）</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #131c2e;
+      --card-2: #1a263d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #26354f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 18, 32, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #061322;
+      border-color: transparent;
+    }
+    .btn-success {
+      background: var(--accent-2);
+      color: #05180d;
+      border-color: transparent;
+    }
+    .container {
+      max-width: 960px;
+      margin: 14px auto 0;
+      padding: 0 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .grid-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    select, input {
+      width: 100%;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 0.9rem;
+    }
+    .status-bar {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .alert-box {
+      border-left: 4px solid var(--warn);
+      background: rgba(245, 158, 11, 0.12);
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-top: 8px;
+      font-size: 0.86rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th, td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .table-wrap { overflow-x: auto; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .b-good { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .b-warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .b-bad { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .pred-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 480px;
+      width: 100%;
+      padding: 16px;
+    }
+    .modal h2 { margin: 0 0 10px; font-size: 1rem; }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <h1>🚤 競艇AI予想アシスタント</h1>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" id="openSettingsBtn">⚙️ 連携設定</button>
+        <button class="btn btn-primary" id="fetchLatestBtn">🔄 最新データを取得</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <section class="card">
+      <div class="grid-controls">
+        <div>
+          <label for="venueSelect">競艇場（全24場）</label>
+          <select id="venueSelect"></select>
+        </div>
+        <div>
+          <label for="raceSelect">レース（1R〜12R）</label>
+          <select id="raceSelect"></select>
+        </div>
+      </div>
+      <div class="status-bar">
+        <span id="dataSourceText">データ状態: 初期サンプル表示中</span>
+        <span id="lastUpdateText">最終更新: 未取得</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 6px; font-size:0.95rem;">🌊 水面・コース特徴と特殊戦法アラート</h2>
+      <div id="venueTraitText" style="font-size:0.86rem; color:var(--muted);"></div>
+      <div id="tacticalAlerts"></div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 8px; font-size:0.95rem;">🎯 AI展開・買い目予想</h2>
+      <div id="predictionList"></div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 8px; font-size:0.95rem;">📋 出走表・モーター気配評価</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>艇</th>
+              <th>選手</th>
+              <th>勝率</th>
+              <th>2連率</th>
+              <th>展示</th>
+              <th>チルト</th>
+              <th>モーター気配</th>
+            </tr>
+          </thead>
+          <tbody id="boatTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h2>⚙️ GitHub 自動取得の連携設定</h2>
+      <p style="font-size:0.8rem; color:var(--muted); margin:0 0 10px;">
+        「最新データを取得」ボタンを押したときに動かすGitHubリポジトリと合言葉を設定します。
+      </p>
+      <div style="margin-bottom:10px;">
+        <label for="ghOwnerInput">GitHub ユーザー名</label>
+        <input id="ghOwnerInput" type="text" placeholder="例: your-username" />
+      </div>
+      <div style="margin-bottom:10px;">
+        <label for="ghRepoInput">リポジトリ名</label>
+        <input id="ghRepoInput" type="text" value="boat-ai" />
+      </div>
+      <div style="margin-bottom:10px;">
+        <label for="ghTokenInput">合言葉（ghp_... トークン）</label>
+        <input id="ghTokenInput" type="password" placeholder="ghp_..." />
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="closeSettingsBtn">閉じる</button>
+        <button class="btn btn-success" id="saveSettingsBtn">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const VENUES = [
+      { id: "01", name: "桐生", trait: "海水・淡水混合（準淡水）。季節風の影響を受けやすく、まくり・差しともに決まりやすい標準水面。" },
+      { id: "02", name: "戸田", trait: "淡水。コース幅が狭くイン受難傾向。まくりや差し、波乱展開になりやすい水面。" },
+      { id: "03", name: "江戸川", trait: "河川・汽水。潮位差と独特のうねり・強風があり、イン逃げ率が低めで荒れやすい難水面。" },
+      { id: "04", name: "平和島", trait: "海水。うねりや風が出やすく、センター〜アウトのまくり・まくり差しが機能しやすい。" },
+      { id: "05", name: "多摩川", trait: "淡水・静水。比較的穏やかでイン優勢傾向。モーター素性と差し脚が素直に出やすい。" },
+      { id: "06", name: "浜名湖", trait: "汽水。湖面が広く風の影響を受けやすい。まくり差しや中穴決着も目立ちやすい。" },
+      { id: "07", name: "蒲郡", trait: "海水。ナイター開催が多く、海風と水面変化に注意。インとまくり差しの攻防になりやすい。" },
+      { id: "08", name: "常滑", trait: "海水。伊勢湾の風の影響を受けやすく、季節や時間帯で水面コンディションが変わりやすい。" },
+      { id: "09", name: "津", trait: "海水。伊勢湾に面し、風向きによってイン逃げとまくり展開が入れ替わりやすい。" },
+      { id: "10", name: "三国", trait: "汽水。川と海の合流部でうねりや流れが出やすく、ダッシュ勢のまくり・差しも届く水面。" },
+      { id: "11", name: "びわこ", trait: "淡水。季節風（比叡おろし等）が吹くと波立ちやすく、差し・まくり差しが決まりやすい。" },
+      { id: "12", name: "住之江", trait: "淡水。SG/G1実績も多く比較的走りやすい水面。基本はイン中心だが展開次第で差しも。" },
+      { id: "13", name: "尼崎", trait: "淡水。静水面寄りでイン勝率が比較的高め。機力差とスタート力が素直に出やすい。" },
+      { id: "14", name: "鳴門", trait: "海水。うねりが出やすく、ダッシュ勢のまくりや差しが決まる波乱含みの水面。" },
+      { id: "15", name: "丸亀", trait: "海水。ナイター水面で潮位・風の影響あり。インとセンター勢の攻防に注目。" },
+      { id: "16", name: "児島", trait: "海水。瀬戸内海側で比較的穏やかな時間帯も多いが、潮位や風で差し・まくりも出る。" },
+      { id: "17", name: "宮島", trait: "海水。干満差が大きく、干潮・満潮のタイミングで水面傾向と攻め筋が変わりやすい。" },
+      { id: "18", name: "徳山", trait: "海水。イン勝率が全国トップクラスのイン優位水面。センターのまくり差しが対抗軸。" },
+      { id: "19", name: "下関", trait: "海水。ナイター開催が多く、関門海峡側の潮流や風向きに注意が必要な水面。" },
+      { id: "20", name: "若松", trait: "海水。ナイター開催が中心で、風や潮位変化によってインとまくり差しのバランスが変わる。" },
+      { id: "21", name: "芦屋", trait: "汽水・静水。比較的走りやすい水面で、スタートとモーター気配が素直に反映されやすい。" },
+      { id: "22", name: "福岡", trait: "海水。博多湾の風や潮位の影響を受けやすく、差し・まくり差しも決まりやすい。" },
+      { id: "23", name: "唐津", trait: "海水。比較的素直な水面だが、風や波が出るとセンター・アウトの攻めも浮上。" },
+      { id: "24", name: "大村", trait: "海水。全国屈指のイン超優位水面。1号艇の信頼度が高く、2〜4コースの差し・まくり差しが相手軸。" }
+    ];
+
+    let raceDataset = {};
+
+    function buildSampleData() {
+      const sample = {};
+      VENUES.forEach((v, idx) => {
+        sample[v.id] = {};
+        for (let r = 1; r <= 12; r++) {
+          const isSpecialRace = (r === 8 || r === 12) && idx % 2 === 0;
+          const boats = [
+            { boat: 1, name: "佐藤 健太", win: 6.42, rate2: 45.2, ex: 6.71, tilt: -0.5, motorNote: "鋭い伸び・出足良好", motorStatus: "good" },
+            { boat: 2, name: "鈴木 優輝", win: 5.58, rate2: 38.4, ex: 6.75, tilt: 0.0, motorNote: "中間整備で回り足改善", motorStatus: "good" },
+            { boat: 3, name: "高橋 誠", win: 5.91, rate2: 40.1, ex: 6.69, tilt: isSpecialRace ? 1.5 : 0.0, motorNote: isSpecialRace ? "3コースまくり差し警戒・伸び系" : "標準〜やや強め", motorStatus: isSpecialRace ? "warn" : "good" },
+            { boat: 4, name: "田中 翔", win: 5.12, rate2: 33.8, ex: 6.78, tilt: 0.0, motorNote: isSpecialRace ? "前付け・深イン動き注意" : "直線まずまず", motorStatus: "warn" },
+            { boat: 5, name: "伊藤 大輔", win: 4.65, rate2: 28.5, ex: 6.82, tilt: 0.0, motorNote: "前走転覆後の落ち込み注意", motorStatus: "bad" },
+            { boat: 6, name: "渡辺 蓮", win: 4.30, rate2: 24.0, ex: 6.80, tilt: isSpecialRace ? 2.0 : 0.5, motorNote: isSpecialRace ? "チルト+2.0 大外一撃狙い" : "行き足平凡", motorStatus: isSpecialRace ? "warn" : "bad" }
+          ];
+          const alerts = [];
+          if (isSpecialRace) {
+            alerts.push("⚡ 3コースまくり差しアラート：3号艇の展示タイムと機力バランスに注意");
+            alerts.push("🧭 前付け・深イン警戒：進入隊形が変わり枠なりにならない可能性あり");
+            alerts.push("📐 チルト調整アラート（+1.5〜+3.0）：高チルト艇の伸び足・スリット付近の動きに警戒");
+          } else {
+            alerts.push("通常戦想定：枠順・展示タイム・モーター気配のバランスを重視");
+          }
+          sample[v.id][r] = {
+            alerts,
+            predictions: [
+              { rank: "本命", combo: "1 - 3 - 2 / 1 - 2 - 3", reason: "1号艇の軸信頼度とモーター気配、連下は機力上位勢を重視" },
+              { rank: "対抗・穴", combo: "3 - 1 - 4 / 4 - 1 - 3", reason: "センターの攻めや進入変化が起きた場合の差し・まくり展開" }
+            ],
+            boats
+          };
+        }
+      });
+      return sample;
+    }
+
+    function initSelectors() {
+      const venueSelect = document.getElementById("venueSelect");
+      const raceSelect = document.getElementById("raceSelect");
+      VENUES.forEach(v => {
+        const opt = document.createElement("option");
+        opt.value = v.id;
+        opt.textContent = `${v.id}. ${v.name}`;
+        venueSelect.appendChild(opt);
+      });
+      for (let r = 1; r <= 12; r++) {
+        const opt = document.createElement("option");
+        opt.value = String(r);
+        opt.textContent = `${r}R`;
+        raceSelect.appendChild(opt);
+      }
+      venueSelect.addEventListener("change", renderRace);
+      raceSelect.addEventListener("change", renderRace);
+    }
+
+    function renderRace() {
+      const vId = document.getElementById("venueSelect").value;
+      const rNum = document.getElementById("raceSelect").value;
+      const venue = VENUES.find(v => v.id === vId) || VENUES[0];
+      const raceData = (raceDataset[vId] && raceDataset[vId][rNum]) || buildSampleData()[vId][rNum];
+
+      document.getElementById("venueTraitText").textContent = `${venue.name}競艇場：${venue.trait}`;
+
+      const alertsEl = document.getElementById("tacticalAlerts");
+      alertsEl.innerHTML = "";
+      (raceData.alerts || []).forEach(msg => {
+        const div = document.createElement("div");
+        div.className = "alert-box";
+        div.textContent = msg;
+        alertsEl.appendChild(div);
+      });
+
+      const predEl = document.getElementById("predictionList");
+      predEl.innerHTML = "";
+      (raceData.predictions || []).forEach(p => {
+        const div = document.createElement("div");
+        div.className = "pred-item";
+        div.innerHTML = `<strong>【${p.rank}】${p.combo}</strong><div style="font-size:0.82rem; color:var(--muted); margin-top:4px;">${p.reason}</div>`;
+        predEl.appendChild(div);
+      });
+
+      const tbody = document.getElementById("boatTableBody");
+      tbody.innerHTML = "";
+      (raceData.boats || []).forEach(b => {
+        const badgeClass = b.motorStatus === "good" ? "b-good" : (b.motorStatus === "bad" ? "b-bad" : "b-warn");
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${b.boat}</strong></td>
+          <td>${b.name}</td>
+          <td>${Number(b.win).toFixed(2)}</td>
+          <td>${Number(b.rate2).toFixed(1)}%</td>
+          <td>${Number(b.ex).toFixed(2)}</td>
+          <td>${Number(b.tilt) > 0 ? "+" + Number(b.tilt).toFixed(1) : Number(b.tilt).toFixed(1)}</td>
+          <td><span class="badge ${badgeClass}">${b.motorNote}</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function loadSettings() {
+      const saved = JSON.parse(localStorage.getItem("boat_ai_settings") || "{}");
+      document.getElementById("ghOwnerInput").value = saved.owner || "";
+      document.getElementById("ghRepoInput").value = saved.repo || "boat-ai";
+      document.getElementById("ghTokenInput").value = saved.token || "";
+      return saved;
+    }
+
+    document.getElementById("openSettingsBtn").addEventListener("click", () => {
+      loadSettings();
+      document.getElementById("settingsModal").classList.add("open");
+    });
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => {
+      document.getElementById("settingsModal").classList.remove("open");
+    });
+    document.getElementById("saveSettingsBtn").addEventListener("click", () => {
+      const settings = {
+        owner: document.getElementById("ghOwnerInput").value.trim(),
+        repo: document.getElementById("ghRepoInput").value.trim() || "boat-ai",
+        token: document.getElementById("ghTokenInput").value.trim()
+      };
+      localStorage.setItem("boat_ai_settings", JSON.stringify(settings));
+      document.getElementById("settingsModal").classList.remove("open");
+      document.getElementById("dataSourceText").textContent = "データ状態: 連携設定を保存済み";
+    });
+
+    document.getElementById("fetchLatestBtn").addEventListener("click", async () => {
+      const settings = loadSettings();
+      if (!settings.owner || !settings.repo || !settings.token) {
+        document.getElementById("settingsModal").classList.add("open");
+        alert("先に「⚙️ 連携設定」で GitHub ユーザー名・リポジトリ名・合言葉（ghp_...）を保存してください。");
+        return;
+      }
+
+      const btn = document.getElementById("fetchLatestBtn");
+      btn.disabled = true;
+      btn.textContent = "⏳ 取得中...";
+
+      try {
+        const res = await fetch(`https://api.github.com/repos/${settings.owner}/${settings.repo}/contents/data/latest.json`, {
+          headers: {
+            "Authorization": `Bearer ${settings.token}`,
+            "Accept": "application/vnd.github+json"
+          }
+        });
+
+        if (res.ok) {
+          const fileJson = await res.json();
+          const decoded = decodeURIComponent(escape(atob(fileJson.content.replace(/\n/g, ""))));
+          const parsed = JSON.parse(decoded);
+          if (parsed && typeof parsed === "object") {
+            raceDataset = parsed;
+            document.getElementById("dataSourceText").textContent = "データ状態: 自動取得データ（data/latest.json）を反映中";
+          }
+        } else {
+          document.getElementById("dataSourceText").textContent = "データ状態: 自動取得用データ（data/latest.json）未作成のためサンプル表示中";
+        }
+        document.getElementById("lastUpdateText").textContent = "最終更新: " + new Date().toLocaleTimeString("ja-JP");
+        renderRace();
+      } catch (err) {
+        document.getElementById("dataSourceText").textContent = "データ状態: 通信エラーのためサンプル表示中";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔄 最新データを取得";
+      }
+    });
+
+    raceDataset = buildSampleData();
+    initSelectors();
+    loadSettings();
+    renderRace();
+  </script>
+</body>
+</html>
